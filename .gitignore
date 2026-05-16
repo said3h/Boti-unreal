@@ -1,4 +1,4 @@
-﻿Binaries/
+Binaries/
 DerivedDataCache/
 Intermediate/
 Saved/
@@ -8,3 +8,21 @@ Saved/
 *.opensdf
 *.sdf
 *.sln
+
+# Local cleanup/recovery archives
+_RecoveryBackup_*/
+_Source_Disabled_Backup/
+_LocalArchive_*/
+
+# Unreal/editor logs and temporary script output
+*.log
+Tools/*.log
+Tools/*output*.txt
+
+# C++ build helpers are disabled while Boti remains Blueprint-only
+GenerateAndBuild.bat
+
+# Keep failed/parked Scrap Metal automation out of the prototype repo
+Tools/*ScrapMetal*.py
+Tools/RunScrapMetalSystem.bat
+Tools/TestPythonInsideUE.py

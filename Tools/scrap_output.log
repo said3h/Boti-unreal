@@ -1,5 +1,0 @@
-LogWindowsTouchpad: Display: CacheForceMaxTouchpadSensitivityMode SetMaxTouchpadSensitivity
-LogLiveCodingServer: Display: Registered process C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe (PID: 21132)
-[21132:24932:0516/131824.709:ERROR:google_update_settings.cc(265)] Failed opening key Software\Chromium to set usagestats; result: 5
-LogLiveCodingServer: Display: Live coding ready - Save changes and press CTRL+ALT+F11 to re-compile code
-[21132:4588:0516/131833.359:ERROR:device_event_log_impl.cc(196)] [13:18:33.036] USB: usb_service_win.cc:105 SetupDiGetDeviceProperty({{A45C254E-DF1C-4EFD-8020-67D146A850E0}, 6}) failed: No se ha encontrado el elemento. (0x490)
