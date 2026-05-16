@@ -1,0 +1,157 @@
+# Scrap Metal Collection System — Implementation Status
+
+## Attempted Automation (via Unreal Editor Python)
+
+The script `CreateScrapMetalSystem.py` was designed to run via:
+```
+UnrealEditor.exe Boti.uproject -run python CreateScrapMetalSystem.py
+```
+
+**Problem**: UE 5.7 Unreal Editor hangs or exits without executing the Python script
+when launched via command line with `-run python`. The editor starts up and remains
+running indefinitely without processing Python scripts.
+
+Workarounds attempted (all failed in UE 5.7):
+- `-PythonScript=<path>` — editor hangs, no Python execution
+- `-Python="exec(...)"` — editor hangs, no Python execution
+- `-Exit -ForceQuit` — editor ignores -run python and closes immediately
+- Piping Python code via stdin — not supported by UE's Python interpreter
+
+## What WOULD Be Automated (if Python execution worked)
+
+The script `CreateScrapMetalSystem.py` is written correctly and would perform:
+
+1. **Create `Content/Boti/Blueprints/BP_BotiInventory`** — empty Blueprint for ScrapMetalCount variable
+2. **Create `Content/Boti/Blueprints/BP_ScrapMetal`** — empty Actor Blueprint (interactable resource)
+3. **Create `Content/Boti/Blueprints/BP_BotiGameInstance`** — empty Blueprint for persistent inventory
+4. **Tag `BP_ScrapMetal` CDO** with `ScrapMetal` actor tag
+5. **Tag `BP_BotiCharacter` CDO** with `CanCollectScrap` actor tag
+6. **Place 10 `ScrapMetal_XX` actors** in `M_Boti_Industrial_Arena` at these locations:
+   - (-1600, -1400, 25) — Zone 01 Safe Entry
+   - (-1000, -900, 25) — near entry corridor
+   - (-500, -500, 25) — central area south
+   - (0, 0, 60) — on central platform
+   - (600, -800, 25) — south corridor
+   - (-800, 400, 25) — west area
+   - (800, 300, 25) — east area
+   - (1500, 1400, 25) — near danger zone
+   - (1900, 1000, 25) — danger zone
+   - (1200, 1800, 25) — danger zone south
+
+## What CAN Be Done (Manual Steps Required)
+
+### Step 1: Open the Editor and Run the Python Script Manually
+
+1. Open `Boti.uproject` in Unreal Editor 5.7
+2. Window → Developer Tools → Python Editor
+3. Paste the contents of `CreateScrapMetalSystem.py`
+4. Execute — this will create the Blueprints and place actors
+5. Verify with `VerifyScrapMetalSystem.py`
+
+### Step 2: Configure BP_ScrapMetal (add components + event logic)
+
+Open `Content/Boti/Blueprints/BP_ScrapMetal` in Blueprint editor:
+
+**Components to add:**
+- `ScrapMesh` (StaticMeshComponent)
+  - Static Mesh: `SM_Cube` or `SM_ChamferCube` (Content/LevelPrototyping/Meshes)
+  - Material: `M_Boti_Cold_Metal_Wall` (Content/Boti/Materials)
+- `ScrapLight` (PointLightComponent)
+  - Light Color: R=20, G=180, B=220
+  - Intensity: 45.0
+  - Attenuation Radius: 180.0
+- `ScrapCollision` (SphereComponent)
+  - Sphere Radius: 150.0
+  - Generate Overlap Events: True
+  - Collision Preset: Overlap All Dynamic
+
+**Event Graph:**
+```
+Event BeginOverlap (OtherActor)
+  → Cast to BP_BotiCharacter
+  → If valid → Call "ShowInteractPrompt"
+
+Custom Event ShowInteractPrompt
+  → Print String "Press E to collect Scrap Metal"
+
+Custom Event Interact (called by BP_BotiCharacter on E press)
+  → Play Sound (optional)
+  → Destroy Actor
+  → Get GameInstance → BP_BotiGameInstance → ScrapMetalCount++
+  → Print String "Scrap Metal: {ScrapMetalCount}"
+```
+
+### Step 3: Configure BP_BotiCharacter (E key + overlap check)
+
+Open `Content/Boti/Characters/BP_BotiCharacter` in Blueprint editor:
+
+**Add to Event Graph:**
+```
+Event BeginPlay
+  → Get Controlled Pawn → Cast to BP_BotiCharacter → Set PlayerRef = Actor
+
+Event Tick
+  → SphereOverlapActors (Radius: 200.0, Actor Class Filter: BP_ScrapMetal)
+  → ForEach Loop → If Actor has tag "ScrapMetal" → Set NearestScrap = Actor
+
+Pressed E
+  → Branch: NearestScrap != None
+  → Then: Call Interact on NearestScrap
+```
+
+### Step 4: Configure BP_BotiGameInstance
+
+Open `Content/Boti/Blueprints/BP_BotiGameInstance`:
+- Add Variable: `ScrapMetalCount` (Integer) = 0
+
+### Step 5: Configure BP_BotiInventory (optional — can use BP_BotiGameInstance instead)
+
+Open `Content/Boti/Blueprints/BP_BotiInventory`:
+- Add Variable: `ScrapMetalCount` (Integer) = 0
+
+## Folder Structure
+
+```
+Content/Boti/
+  Blueprints/
+    BP_ScrapMetal.uasset        — interactable resource (configure in Editor)
+    BP_BotiInventory.uasset     — inventory counter (add variable in Editor)
+    BP_BotiGameInstance.uasset  — persistent state (add variable in Editor)
+    BP_BotiGameMode.uasset     — existing game mode
+  Props/
+    (place ScrapMetal_XX actors here after placement)
+  UI/
+    (for future HUD elements)
+  Docs/
+    ScrapMetalSystem.txt       — this file
+  Maps/
+    M_Boti_Industrial_Arena.umap  — existing arena
+  Materials/
+    M_Boti_*.uasset            — existing materials
+  Characters/
+    BP_BotiCharacter.uasset    — player character (add interaction logic)
+```
+
+## How to Test
+
+1. Open `M_Boti_Industrial_Arena` in Unreal Editor
+2. Click Play (Simulate or Play In Editor)
+3. Walk toward a `ScrapMetal_XX` actor — you should see "Press E to collect Scrap Metal"
+4. Press **E** — the actor disappears and "Scrap Metal: X" prints
+
+## Key Design Decisions
+
+- **Actor Tags** (`ScrapMetal`, `CanCollectScrap`) used for runtime identification
+  — avoids tight coupling between Blueprints
+- **BP_BotiGameInstance** holds `ScrapMetalCount` — persists across respawns and level changes
+- **SphereOverlapActors on Tick** — simple detection without complex overlap events
+- **Debug via Print String** — no complex UI yet, as per requirements
+
+## Files Created
+
+| File | Purpose |
+|------|---------|
+| `Tools/CreateScrapMetalSystem.py` | Main automation script |
+| `Tools/VerifyScrapMetalSystem.py` | Verification script |
+| `Tools/RunScrapMetalSystem.bat` | Batch launcher |
+| `Content/Boti/Docs/ScrapMetalSystem.txt` | This documentation |

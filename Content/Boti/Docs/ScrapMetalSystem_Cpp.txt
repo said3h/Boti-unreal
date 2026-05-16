@@ -1,0 +1,119 @@
+# Boti C++ Scrap Metal System — Build Instructions
+
+## Archivos Creados
+
+### Código C++ (`Source/Boti/`)
+
+| Archivo | Descripción |
+|---------|-------------|
+| `Boti.Build.cs` | Módulo de build para Boti |
+| `BotiScrapMetalActor.h/.cpp` | Actor de chatarra metálica — mesh + luz + colisión + Collect() |
+| `BotiGameInstance.h/.cpp` | GameInstance con ScrapMetalCount persistente |
+| `BotiScrapMetalSpawner.h/.cpp` | Spawner que crea 10 actores al iniciar el mapa |
+| `BotiCharacter.h/.cpp` | Personaje con detección de Scrap Metal y E key |
+
+### Configuración
+
+| Archivo | Cambio |
+|---------|--------|
+| `Boti.uproject` | Añadido módulo C++ "Boti" |
+| `Config/DefaultInput.ini` | Añadido ActionMapping "Interact" para E y Gamepad_A |
+
+## Cómo Construir (UE 5.7 — Sin Visual Studio)
+
+### Método 1: Desde el Editor de Unreal (Recomendado)
+
+1. Haz **doble click** en `Boti.uproject` — se abre el Editor
+2. El Editor detectará el módulo C++ y предложит compilar
+3. Acepta — se compilará automáticamente
+4. Si pide generar project files, acepta también
+
+### Método 2: Línea de comandos (requiere Visual Studio)
+
+```batch
+cd "c:\Users\Said~\Documents\Unreal Projects\Boti"
+"C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\DotNET\AutomationTool\UnrealBuildTool.exe"
+    -ProjectFiles -Project="Boti.uproject" -Game
+```
+
+Esto genera `Boti.sln`. Luego en Visual Studio:
+- Build → Build Solution (Development Editor)
+- Después запустите из UE Editor o con `UnrealEditor.exe Boti.uproject`
+
+## Cómo Probar
+
+### Paso 1: Colocar el Spawner en el mapa
+
+1. Abre `Content/Boti/Maps/M_Boti_Industrial_Arena` en el Editor
+2. En Content Browser → C++ Classes → Boti → `ABotiScrapMetalSpawner`
+3. Arrástralo al Viewport (puede estar en cualquier parte del mapa)
+4. Compile y guarda el mapa
+
+### Paso 2: Verificar el GameMode
+
+1. En World Settings → GameMode Override
+2. Asegúrate de que esté configurado para usar `BP_BotiGameMode`
+3. O verifica que el GameInstance sea `UBotiGameInstance`
+
+### Paso 3: Jugar
+
+1. Pulsa **Play** (botón verde en el toolbar)
+2. Caminas hacia un `ScrapMetal_XX` (aparecen automáticamente al iniciar)
+3. Verás en pantalla: **"Press E to collect Scrap Metal"**
+4. Pulsa **E** → el recurso desaparece y aparece **"Scrap Metal: X"**
+
+## Arquitectura
+
+```
+BotiCharacter (C++)
+  ├─ Tick() cada 0.25s → SphereOverlapActors(200uu)
+  │   └─ Busca actores con tag "ScrapMetal"
+  │       └─ Si cambia NearestScrapActor → muestra/oculta prompt
+  └─ OnPressedE()
+      └─ Llama Collect() en NearestScrapActor
+
+BotiScrapMetalActor (C++)
+  ├─ ScrapMesh (StaticMeshComponent)
+  ├─ ScrapLight (PointLightComponent, cyan)
+  ├─ ScrapCollision (SphereComponent, 150uu, overlap pawn)
+  ├─ OnOverlapBegin → bPlayerIsNear = true → print prompt
+  ├─ OnOverlapEnd → bPlayerIsNear = false
+  └─ Collect()
+      ├─ ScrapMetalCount++ en BotiGameInstance
+      ├─ Print "Scrap Metal: X"
+      └─ Destroy()
+
+BotiGameInstance (C++)
+  └─ ScrapMetalCount (int32) — persiste entre respawns
+
+BotiScrapMetalSpawner (C++)
+  └─ BeginPlay() → spawnea 10 ABotiScrapMetalActor en posiciones predefined
+```
+
+## Notas
+
+- El mesh metálico se asigna en BeginPlay (requiere configuración del material)
+- El tag `ScrapMetal` identifica recursos en runtime
+- El tag `CanCollectScrap` identifica el personaje del jugador
+- El contador persiste gracias a GameInstance (no se reinicia al morir)
+- No hay UI compleja — solo debug messages en pantalla
+
+## Archivos Modificados/Creados
+
+```
+Boti/
+  Boti.uproject                     — +C++ module "Boti"
+  Source/Boti/
+    Boti.Build.cs                   — build module definition
+    BotiScrapMetalActor.h           — scrap metal actor header
+    BotiScrapMetalActor.cpp         — scrap metal actor implementation
+    BotiGameInstance.h              — game instance header
+    BotiGameInstance.cpp            — game instance implementation
+    BotiScrapMetalSpawner.h         — spawner header
+    BotiScrapMetalSpawner.cpp       — spawner implementation
+    BotiCharacter.h                 — modified character header
+    BotiCharacter.cpp              — modified character implementation
+  Config/
+    DefaultInput.ini               — +Interact action mapping (E + Gamepad_A)
+  GenerateAndBuild.bat             — build helper script
+```
